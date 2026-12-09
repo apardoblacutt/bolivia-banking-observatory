@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bolivia Banking Observatory · Live demo</title>
+<meta name="description" content="Interactive dashboard of Bolivia's multiple banks built from the banking supervisor's monthly bulletins: CAMEL ranking, loans, deposits and branch map.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23d9bf8f'/><path d='M7 24h18M9 21V13m5 8V13m4 8V13m5 8V13M6 12l10-6 10 6z' stroke='%23121211' stroke-width='2' fill='none'/></svg>">
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
+<style>
+:root{
+  color-scheme: dark;
+  --bg:#121211; --surface:#1a1a19; --surface-2:#222220; --line:#2d2d2a; --grid:#2a2a27;
+  --text:#f0efec; --text-2:#c3c2b7; --text-3:#8b8a85; --gold:#d9bf8f; --gold-2:#e8cf9c;
+  --good:#4fc27d; --bad:#ef7b6b; --radius:12px;
+  --font: Inter, "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+}
+*{box-sizing:border-box} [hidden]{display:none!important}
+html{background:var(--bg)}
+body{margin:0;padding:0 16px;background:var(--bg);color:var(--text);font:14px/1.45 var(--font);-webkit-font-smoothing:antialiased}
+button,select,input{font:inherit;color:inherit}
+h1,h2,h3,p{margin:0}
+a{color:var(--gold)}
+.wrap{max-width:1320px;margin:0 auto}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:20px 0 6px}
+.brand h1{font-size:19px;font-weight:650;letter-spacing:-.01em}
+.brand p{color:var(--text-3);font-size:12.5px}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--text-2);font-size:12.5px}
+.badge i{width:7px;height:7px;border-radius:50%;background:#4fc27d;display:inline-block}
+.demo{background:#1f1c14;border:1px solid #4a3f26;color:#e7d6b0;border-radius:var(--radius);padding:10px 14px;margin:10px 0 4px;font-size:13px;display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap;align-items:center}
+.demo a{font-weight:600;text-decoration:none}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto;margin-top:10px}
+.tab{background:none;border:0;color:var(--text-3);padding:11px 15px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap;font-weight:550}
+.tab:hover{color:var(--text-2)} .tab[aria-selected=true]{color:var(--text);border-bottom-color:var(--gold)}
+main{padding:16px 0 50px}
+.filters{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:flex-end;padding:14px 16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:6px}
+.fld{display:flex;flex-direction:column;gap:6px;min-width:0}
+.lbl{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+select{background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-width:150px;max-width:320px;outline:none}
+select:focus,.tab:focus-visible,.chip:focus-visible,.seg button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:2px;gap:2px;flex-wrap:wrap}
+.seg button{background:none;border:0;border-radius:6px;padding:5px 11px;cursor:pointer;color:var(--text-3);white-space:nowrap}
+.seg button:hover{color:var(--text)} .seg button[aria-pressed=true]{background:#33332f;color:var(--text)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:7px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer;color:var(--text-2);font-size:13px}
+.chip:hover{border-color:#43433e;color:var(--text)}
+.chip .dot{width:9px;height:9px;border-radius:3px;border:1px solid #55554f}
+.chip[aria-pressed=true]{border-color:#4a4a45;color:var(--text);background:#2b2b28}
+.sec{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-3);margin:26px 2px 8px;display:flex;gap:10px;align-items:center}
+.sec::after{content:"";flex:1;height:1px;background:var(--line)}
+.story{color:var(--text-2);font-size:14px;line-height:1.6;margin:0 2px 12px;max-width:95ch}
+.story b{color:var(--text)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:4px 0 14px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:13px 15px;min-width:0}
+.kpi .k{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+.kpi .v{font-size:22px;font-weight:650;letter-spacing:-.02em;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.kpi .s{font-size:12px;color:var(--text-3);margin-top:2px;line-height:1.35}
+.up{color:var(--good)!important}.down{color:var(--bad)!important}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:14px}
+.grid21{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:14px;margin-bottom:14px}
+@media (max-width:900px){.grid2,.grid3,.grid21{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 14px 8px;margin-bottom:14px;min-width:0}
+.grid2>.card,.grid3>.card,.grid21>.card{margin-bottom:0}
+.card h2{font-size:14.5px;font-weight:620}
+.card .sub{color:var(--text-3);font-size:12.5px;margin:2px 0 8px}
+.card .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:2px 0 8px}
+.plot{width:100%}
+.tbl-wrap{overflow:auto;max-height:560px;border:1px solid var(--line);border-radius:9px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:13px}
+th,td{padding:7px 11px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child,.l{text-align:left}
+th{position:sticky;top:0;background:#1f1f1d;color:var(--text-3);font-weight:550;font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;z-index:1}
+tbody tr:hover{background:#20201e} tr.sel td{background:#1f2a3a}
+td.r0{font-weight:650;color:var(--text)} td.r1{color:var(--text-2)}
+.pb{display:inline-block;width:46px;height:6px;border-radius:3px;background:#33332f;vertical-align:middle;margin-right:6px;position:relative;overflow:hidden}
+.pb b{position:absolute;left:0;top:0;bottom:0;background:var(--gold)}
+.hero{padding:30px 26px 26px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);margin-bottom:16px}
+.hero h2{font-size:30px;font-weight:720;letter-spacing:-.02em;margin:0 0 8px}
+.hero .tag{font-size:17px;color:var(--gold-2);font-weight:600;margin-bottom:12px}
+.hero p{color:var(--text-2);font-size:14.5px;line-height:1.65;max-width:90ch;margin:8px 0 0}
+.num{font-size:11px;letter-spacing:.1em;color:var(--gold);font-weight:650;margin-bottom:4px}
+.big{font-size:28px;font-weight:700;letter-spacing:-.02em;margin:2px 0}
+.prose{color:var(--text-2);font-size:13.5px;line-height:1.6;margin:4px 0 0}
+.li{color:var(--text-2);font-size:13px;line-height:1.55;margin:8px 0 6px;padding-left:18px}
+button.idx{text-align:left;cursor:pointer;width:100%;font:inherit;color:inherit}
+button.idx:hover{border-color:var(--gold)}
+.go{color:var(--gold);font-size:12.5px;font-weight:600}
+.pill{display:inline-block;border:1px solid var(--line);background:var(--surface-2);border-radius:999px;padding:3px 10px;margin:3px 4px 0 0;font-size:12.5px;color:var(--text-2)}
+.foot{border-top:1px solid var(--line);margin-top:28px;padding:12px 0 24px;color:var(--text-3);font-size:12px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.foot a{text-decoration:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><h1>Bolivia Banking Observatory</h1><p>Bolivia's regulated banking system, from the supervisor's monthly bulletins</p></div>
+    <span class="badge"><i></i><span id="asof">Live demo</span></span>
+  </header>
+  <div class="demo"><span><b>Demo version</b> with sample data: all multiple banks, January 2019 to <span id="last"></span>.
+    The production version (Willay Banca) covers 96 institutions of six types since 2005 and refreshes itself every week.</span>
+    <a href="https://github.com/apardoblacutt/bolivia-banking-observatory">View the code on GitHub →</a></div>
+  <nav class="tabs" id="tabs" role="tablist"></nav>
+  <div id="filters" class="filters" hidden></div>
+  <main id="panels"></main>
+  <footer class="foot"><span>Sources: Bolivia's banking supervisor (ASFI) · deposit and lending rates: Central Bank of Bolivia (BCB) · boundaries: geoBoundaries (CC BY 4.0)</span>
+    <span>Built by <a href="https://www.linkedin.com/in/adrianpardoblacutt/" target="_blank" rel="noopener">Adrian Pardo</a> at Willay Solutions — demo version</span></footer>
+</div>
+<script>
+const DATA = __DATA__;
+const GEO_MUN = __GEO_MUN__;
+const GEO_DEP = __GEO_DEP__;
+
+/* ------------------------------------------------------------------ helpers */
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const PAL = ['#3987e5','#d95926','#199e70','#c98500','#d55181','#008300','#9085e9','#e66767','#2ec4d6','#f2c94c','#b8e04a','#ff8fd1'];
+const SYS = 'SYSTEM', P = DATA.periods;
+const ptxt = p => p ? `${MONTHS[+p.slice(4) - 1]} ${p.slice(0, 4)}` : '';
+const pdate = p => `${p.slice(0, 4)}-${p.slice(4)}-01`;
+function num(v, d = 0) { if (v == null || !isFinite(v)) return '–'; return (v < 0 ? '−' : '') + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d }); }
+const mm = v => v == null ? '–' : 'Bs ' + num(v / 1000, 0) + ' M';
+const pct = (v, d = 2) => v == null || !isFinite(v) ? '–' : num(v * 100, d) + '%';
+const chg = v => v == null || !isFinite(v) ? '–' : (v > 0 ? '▲ +' : v < 0 ? '▼ ' : '') + num(v * 100, 1) + '%';
+const cls = (v, higherIsBetter = true) => v == null || !isFinite(v) || v === 0 ? '' : ((v > 0) === higherIsBetter ? 'up' : 'down');
+const label = e => e === SYS ? 'Peer average' : (e + ' · ' + (DATA.names[e] || e).replace(/^Banco (PYME )?/, '').replace(/ S\.A\.M?\.?$/, ''));
+const colorOf = e => PAL[DATA.institutions.indexOf(e) % PAL.length];
+const avg = a => { const x = a.filter(v => v != null && isFinite(v)); return x.length ? x.reduce((s, v) => s + v, 0) / x.length : null; };
+function h(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in props || {}) { const v = props[k]; if (v == null || v === false) continue;
+    if (k === 'class') e.className = v; else if (k === 'html') e.innerHTML = v; else if (k === 'text') e.textContent = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v); }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c));
+  return e;
+}
+const card = (t, s, ...kids) => h('section', { class: 'card' }, h('h2', { text: t }), s ? h('p', { class: 'sub', html: s }) : null, ...kids);
+const plotDiv = (height = 320) => h('div', { class: 'plot', style: `height:${height}px` });
+const sec = (t, story) => [h('div', { class: 'sec', text: t })].concat(story ? [h('p', { class: 'story', html: story })] : []);
+const kpis = items => h('div', { class: 'kpis' }, items.map(([k, v, s, c]) => h('div', { class: 'kpi' }, h('div', { class: 'k', text: k }), h('div', { class: 'v', text: v, title: v }), h('div', { class: 's ' + (c || ''), text: s || '' }))));
+
+const AXD = { gridcolor: '#2a2a27', linecolor: '#2d2d2a', zeroline: false, tickfont: { color: '#8b8a85' }, automargin: true };
+const LAYOUT = (extra = {}) => {
+  const L = { paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)', font: { family: 'Inter, Segoe UI, system-ui, sans-serif', color: '#c3c2b7', size: 12 },
+    margin: { l: 48, r: 12, t: 10, b: 34 }, hovermode: 'x unified', showlegend: true,
+    legend: { orientation: 'h', y: -0.14, x: 0, font: { size: 11 } },
+    hoverlabel: { bgcolor: '#262624', bordercolor: '#3a3a36', font: { color: '#f0efec' } },
+    xaxis: Object.assign({}, AXD, { showgrid: false }), yaxis: Object.assign({}, AXD) };
+  for (const k in extra) {
+    if (/^[xy]axis\d*$/.test(k)) L[k] = Object.assign({}, AXD, k === 'xaxis' ? { showgrid: false } : {}, extra[k]);
+    else L[k] = extra[k];
+  }
+  return L;
+};
+// topojsonURL: a tiny same-origin base map, so the SVG maps need no third-party CDN
+const CONFIG = { displaylogo: false, responsive: true, modeBarButtonsToRemove: ['lasso2d', 'select2d'], topojsonURL: 'topojson/' };
+const plot = (div, traces, layout) => Plotly.newPlot(div, traces, layout, CONFIG);
+
+/* ------------------------------------------------------------------ state and filters */
+const ST = { sel: DATA.institutions.slice(0, 4), range: 36 };
+function rangeIdx() { const n = P.length; return ST.range ? [Math.max(0, n - ST.range), n] : [0, n]; }
+function lines(obj, insts, { scale = 1, peers = true } = {}) {
+  const [i0, i1] = rangeIdx(), x = P.slice(i0, i1).map(pdate), out = [];
+  insts.forEach(e => { if (!obj[e]) return; out.push({ x, y: obj[e].slice(i0, i1).map(v => v == null ? null : v * scale), name: label(e), mode: 'lines', line: { color: colorOf(e), width: 2.3 } }); });
+  if (peers && obj[SYS]) out.push({ x, y: obj[SYS].slice(i0, i1).map(v => v == null ? null : v * scale), name: 'Peer average', mode: 'lines', line: { color: '#f0efec', width: 1.8, dash: 'dash' } });
+  return out;
+}
+function growth(obj, k) { const o = {}; for (const e in obj) o[e] = obj[e].map((v, i) => i >= k && v != null && obj[e][i - k] ? v / obj[e][i - k] - 1 : null); return o; }
+const lineChart = (div, traces, pctAxis, extra = {}) => plot(div, traces, LAYOUT(Object.assign({ yaxis: { gridcolor: '#2a2a27', zeroline: false, tickfont: { color: '#8b8a85' }, tickformat: pctAxis ? '.1%' : ',.0f' }, xaxis: { tickformat: '%b %Y', hoverformat: '%b %Y', linecolor: '#2d2d2a', tickfont: { color: '#8b8a85' } } }, extra)));
+
+function buildFilters(onChange) {
+  const f = document.getElementById('filters'); f.textContent = '';
+  const chips = h('div', { class: 'chips' });
+  DATA.institutions.forEach(e => {
+    const on = ST.sel.includes(e), dot = h('span', { class: 'dot', style: on ? `background:${colorOf(e)};border-color:${colorOf(e)}` : '' });
+    chips.append(h('button', { class: 'chip', type: 'button', 'aria-pressed': String(on), title: DATA.names[e], onclick: () => {
+      if (ST.sel.includes(e)) { if (ST.sel.length > 1) ST.sel = ST.sel.filter(x => x !== e); } else if (ST.sel.length < 6) ST.sel.push(e);
+      buildFilters(onChange); onChange(); } }, dot, e));
+  });
+  const seg = h('div', { class: 'seg' });
+  [['1Y', 12], ['3Y', 36], ['5Y', 60], ['All', 0]].forEach(([t, m]) => seg.append(h('button', { type: 'button', 'aria-pressed': String(ST.range === m), onclick: () => { ST.range = m; buildFilters(onChange); onChange(); } }, t)));
+  const [i0, i1] = rangeIdx();
+  f.append(h('div', { class: 'fld' }, h('span', { class: 'lbl', text: 'Institution type' }), h('select', { disabled: true, title: 'The demo covers multiple banks only' }, h('option', {}, 'Multiple banks'))),
+    h('div', { class: 'fld', style: 'flex:1;min-width:280px' }, h('span', { class: 'lbl', text: 'Banks to compare (up to 6)' }), chips),
+    h('div', { class: 'fld' }, h('span', { class: 'lbl', text: `Period · ${ptxt(P[i0])} to ${ptxt(P[i1 - 1])}` }), seg));
+}
+
+/* ------------------------------------------------------------------ about */
+function pAbout(root) {
+  const ult = P.length - 1, g = DATA.gross_loans[SYS], d = DATA.deposits[SYS];
+  root.append(h('div', { class: 'hero' }, h('h2', { text: 'From messy bulletins to answers in seconds' }),
+    h('div', { class: 'tag', text: 'An end-to-end data product: ETL pipeline, SQL data model, CAMEL scoring and this dashboard.' }),
+    h('p', { text: "Bolivia's banking supervisor (ASFI) publishes every bank's balance sheet, ratios and loan book each month, as ZIP files of spreadsheets whose layout has changed many times since 2005. This project downloads them automatically, parses them into one tidy schema, checks the accounting, and serves the result here so that any bank can be compared with its peers in seconds instead of days." }),
+    h('p', { html: 'Use the tabs above, or start with the <b>Financial analysis</b> tab and pick the banks you want to compare.' }),
+    h('div', { style: 'margin-top:12px' }, ['Python', 'pandas', 'DuckDB SQL', 'Parquet', 'Plotly', 'GitHub Actions', 'GitHub Pages'].map(t => h('span', { class: 'pill', text: t })))));
+  root.append(h('div', { class: 'grid3' },
+    h('section', { class: 'card' }, h('div', { class: 'num', text: 'GROSS LOANS · ' + ptxt(P[ult]).toUpperCase() }), h('div', { class: 'big', text: mm(g[ult]) }), h('p', { class: 'prose', text: 'All multiple banks, in millions of bolivianos.' })),
+    h('section', { class: 'card' }, h('div', { class: 'num', text: 'DEPOSITS · ' + ptxt(P[ult]).toUpperCase() }), h('div', { class: 'big', text: mm(d[ult]) }), h('p', { class: 'prose', text: 'From the public and state-owned companies.' })),
+    h('section', { class: 'card' }, h('div', { class: 'num', text: 'NPL RATIO · ' + ptxt(P[ult]).toUpperCase() }), h('div', { class: 'big', text: pct(DATA.ratios.npl[SYS][ult]) }), h('p', { class: 'prose', text: 'Past-due plus legal-collection loans over gross loans.' }))));
+  const tabs = [['ana', 'Financial analysis', 'How solid is each bank against its peers? Yearly CAMEL ranking and key ratios.', ['System snapshot: latest value and 12-month average', 'CAMEL ranking with a strengths and weaknesses radar', 'Profitability, solvency, NPLs, liquidity, efficiency, leverage']],
+    ['fin', 'Financial statements', 'Condensed balance sheet and income statement, bank by bank.', ['Line items in rows, periods in columns', 'Common-size and year-over-year analysis']],
+    ['lns', 'Loans', 'Who does each bank lend to, how fast does it grow and where is the risk?', ['Economic sector and credit type', 'Growth, loan status and NPLs', 'NPLs by region and lending rates']],
+    ['dep', 'Deposits', 'How is each bank funded, and at what cost?', ['Demand, savings, term and state-owned deposits', 'Deposit growth and cost of funds', 'Deposit-rate curve by term']],
+    ['map', 'Branch map', 'Where is the banking system present, and where is it missing?', ['Map of Bolivia by municipality', 'Municipalities without service points and rural growth', 'Network of each bank']]];
+  root.append(...sec('What you can explore'));
+  root.append(h('div', { class: 'grid2' }, tabs.map(([id, t, d, pts], i) => h('button', { class: 'card idx', type: 'button', onclick: () => show(id) },
+    h('div', { class: 'num', text: String(i + 1).padStart(2, '0') }), h('h2', { text: t }), h('p', { class: 'prose', text: d }), h('ul', { class: 'li' }, pts.map(x => h('li', { text: x }))), h('span', { class: 'go', text: 'Open →' })))));
+  root.append(card('About the author', null, h('p', { class: 'prose', html: '<b>Adrian Pardo</b> · Financial engineer and data analyst in Bolivian banking. ' +
+    '<a href="https://www.linkedin.com/in/adrianpardoblacutt/" target="_blank" rel="noopener">LinkedIn</a> · ' +
+    '<a href="https://github.com/apardoblacutt" target="_blank" rel="noopener">GitHub</a> · ' +
+    '<a href="https://github.com/apardoblacutt/bolivia-banking-observatory/blob/main/docs/case-study.md" target="_blank" rel="noopener">Case study</a>' })));
+}
+
+/* ------------------------------------------------------------------ financial analysis */
+function pAnalysis(root) {
+  const [i0, i1] = rangeIdx(), ult = i1 - 1, i12 = Math.max(0, i1 - 12), R = DATA.ratios;
+  const lastAvg = o => [o[SYS][ult], avg(o[SYS].slice(i12, i1))];
+  const [gu, gp] = lastAvg(DATA.gross_loans), [du, dp] = lastAvg(DATA.deposits);
+  const g12 = o => ult >= 12 && o[SYS][ult - 12] ? o[SYS][ult] / o[SYS][ult - 12] - 1 : null;
+  root.append(...sec('Snapshot · multiple banks', `System at <b>${ptxt(P[ult])}</b>: gross loans of <b>${mm(gu)}</b> (${chg(g12(DATA.gross_loans))} in 12 months) and deposits of <b>${mm(du)}</b> (${chg(g12(DATA.deposits))}). Each card shows the <b>latest value</b> and the <b>12-month average</b>.`));
+  const k = (t, key, better = true) => { const [u, p] = lastAvg(R[key]); return [t, pct(u), '12-month avg: ' + pct(p), cls(u - p, better)]; };
+  root.append(kpis([['Gross loans', mm(gu), '12-month avg: ' + mm(gp), cls(g12(DATA.gross_loans))], ['Deposits', mm(du), '12-month avg: ' + mm(dp), cls(g12(DATA.deposits))],
+    k('ROE', 'roe'), k('NPL ratio', 'npl', false), k('Capital adequacy', 'car'), k('Liquidity', 'liquidity')]));
+
+  root.append(...sec('CAMEL ranking', 'Strength in five dimensions: <b>C</b>apital, <b>A</b>sset quality, <b>M</b>anagement (efficiency), <b>E</b>arnings and <b>L</b>iquidity. Each year every bank is compared only with its peers: 100 is the best in the group and 0 the weakest.'));
+  const years = Object.keys(DATA.camel).sort().reverse();
+  const yearSel = h('select', {}, years.map(a => h('option', { value: a }, a + (DATA.camel[a].period.endsWith('12') ? '' : ` (to ${ptxt(DATA.camel[a].period)})`))));
+  const instSel = h('select', {}, DATA.institutions.map(e => h('option', { value: e }, label(e))));
+  instSel.value = ST.sel[0];
+  const zoneK = h('div'), radar = plotDiv(430), table = h('div'), evo = plotDiv(300);
+  root.append(h('div', { class: 'filters', style: 'margin-bottom:12px' }, h('div', { class: 'fld' }, h('span', { class: 'lbl', text: 'Ranking year' }), yearSel), h('div', { class: 'fld' }, h('span', { class: 'lbl', text: 'Bank in detail' }), instSel)),
+    zoneK, h('div', { class: 'grid21' }, card('Strengths and weaknesses', 'Score by component (0 to 100). Dashed line: peer average.', radar), card('Ranking of the year', 'Rank 1 = the most solid bank in the group. ● = selected above.', table)),
+    card('CAMEL rank over time', 'Higher = better position among peers', evo));
+  const COMP = [['C', 'Capital'], ['A', 'Assets'], ['M', 'Management'], ['E', 'Earnings'], ['L', 'Liquidity']];
+  function drawCamel() {
+    const c = DATA.camel[yearSel.value], f = c.rows, e = instSel.value, r = f[e];
+    const one = (key, better) => { const s = R[key][e]; const u = s[ult]; return [pct(u), `12-m avg: ${pct(avg(s.slice(i12, i1)))} · peers: ${pct(R[key][SYS][ult])}`, cls(u - R[key][SYS][ult], better)]; };
+    zoneK.textContent = '';
+    zoneK.append(kpis([['CAMEL rank · ' + e, r ? `#${r.rank} of ${Object.keys(f).length}` : '–', r ? `${yearSel.value} ranking · score ${num(r.CAMEL, 0)}` : 'not ranked'],
+      ['ROE', ...one('roe', true)], ['NPL ratio', ...one('npl', false)], ['Capital adequacy', ...one('car', true)], ['Liquidity', ...one('liquidity', true)]]));
+    const axes = COMP.map(x => x[1]).concat(COMP[0][1]);
+    const peer = COMP.map(([k]) => avg(Object.values(f).map(x => x[k])));
+    const tr = [{ type: 'scatterpolar', r: peer.concat(peer[0]), theta: axes, name: 'Peer average', line: { color: '#f0efec', dash: 'dash', width: 1.6 } }];
+    ST.sel.forEach(x => { if (!f[x]) return; const v = COMP.map(([k]) => f[x][k]); tr.push({ type: 'scatterpolar', r: v.concat(v[0]), theta: axes, name: label(x), fill: 'toself', opacity: .85, line: { color: colorOf(x), width: 2 } }); });
+    plot(radar, tr, LAYOUT({ hovermode: 'closest', margin: { l: 40, r: 40, t: 20, b: 20 }, polar: { bgcolor: 'rgba(0,0,0,0)', radialaxis: { range: [0, 100], gridcolor: '#2a2a27', linecolor: '#2d2d2a', tickfont: { color: '#8b8a85', size: 10 }, angle: 90 }, angularaxis: { gridcolor: '#2a2a27', linecolor: '#2d2d2a' } }, legend: { orientation: 'h', y: -0.08, x: 0, font: { size: 11 } } }));
+    const rows = Object.entries(f).sort((a, b) => a[1].rank - b[1].rank);
+    const pb = v => h('td', {}, h('span', { class: 'pb' }, h('b', { style: `width:${v || 0}%` })), num(v, 0));
+    table.textContent = '';
+    table.append(h('div', { class: 'tbl-wrap' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', { text: '#' }), h('th', { class: 'l', text: 'Bank' }), COMP.map(([, n]) => h('th', { text: n })), h('th', { text: 'CAMEL' }))),
+      h('tbody', {}, rows.map(([x, v]) => h('tr', { class: x === e ? 'sel' : '' }, h('td', { text: v.rank }), h('td', { class: 'l', text: (ST.sel.includes(x) ? '● ' : '') + label(x) }), COMP.map(([k]) => pb(v[k])), h('td', { class: 'r0', text: num(v.CAMEL, 1) })))))));
+    const xs = Object.keys(DATA.camel).sort();
+    plot(evo, ST.sel.map(x => ({ x: xs, y: xs.map(a => DATA.camel[a].rows[x] ? DATA.camel[a].rows[x].rank : null), name: label(x), mode: 'lines+markers', line: { color: colorOf(x), width: 2.2 } })),
+      LAYOUT({ yaxis: { autorange: 'reversed', dtick: 1, gridcolor: '#2a2a27', tickfont: { color: '#8b8a85' } }, xaxis: { type: 'category', tickfont: { color: '#8b8a85' } } }));
+  }
+  yearSel.onchange = instSel.onchange = drawCamel; drawCamel();
+
+  root.append(...sec('Financial ratios', 'How the key ratios have moved. The dashed line is the peer average.'));
+  const G = [['Return on equity (ROE)', R.roe, true], ['Return on assets (ROA)', R.roa, true], ['Solvency: capital adequacy ratio', R.car, true], ['Leverage: liabilities / equity', DATA.leverage, false],
+    ['NPL ratio', R.npl, true], ['Loan-loss provisions / gross loans', R.provisions, true], ['Liquidity: liquid assets / short-term liabilities', R.liquidity, true], ['Efficiency: admin expenses / (assets + contingent)', R.admin_cost, true]];
+  for (let i = 0; i < G.length; i += 2) {
+    const g = h('div', { class: 'grid2' }); root.append(g);
+    G.slice(i, i + 2).forEach(([t, o, p]) => { const d = plotDiv(290); g.append(card(t, null, d)); lineChart(d, lines(o, ST.sel), p, p ? {} : { yaxis: { gridcolor: '#2a2a27', tickformat: '.1f', tickfont: { color: '#8b8a85' } } }); });
+  }
+}
+
+/* ------------------------------------------------------------------ financial statements */
+function pStatements(root) {
+  const E = DATA.statements, instSel = h('select', {}, DATA.institutions.concat(SYS).map(e => h('option', { value: e }, e === SYS ? 'All multiple banks' : label(e))));
+  instSel.value = ST.sel[0];
+  const stSel = h('div', { class: 'seg' }), cont = h('div');
+  let st = 'Balance sheet';
+  const seg = () => { stSel.textContent = ''; Object.keys(E.statements).forEach(k => stSel.append(h('button', { type: 'button', 'aria-pressed': String(k === st), onclick: () => { st = k; seg(); draw(); } }, k))); };
+  root.append(h('div', { class: 'filters', style: 'margin-top:12px' }, h('div', { class: 'fld' }, h('span', { class: 'lbl', text: 'Bank' }), instSel), h('div', { class: 'fld' }, h('span', { class: 'lbl', text: 'Statement' }), stSel)), cont);
+  function draw() {
+    const e = instSel.value, rows = E.statements[st], cols = E.cols, nb = cols.length;
+    const base = rows.find(f => f.c === (st === 'Balance sheet' ? 'TOTAL ASSETS' : '(+) Interest income'));
+    cont.textContent = '';
+    cont.append(...sec(`${st} · ${e === SYS ? 'all multiple banks' : label(e)}`, 'Figures in <b>millions of bolivianos</b>. Columns: December closes and the latest month. <b>CS</b> = average common-size share (vs. total assets or interest income); <b>Δ</b> = change between the last two columns.' + (st === 'Balance sheet' ? '' : ' Income-statement figures are year-to-date.')));
+    const trs = rows.map(f => {
+      const v = f.v[e] || [], cs = base ? avg(v.map((x, i) => x != null && base.v[e][i] ? x / base.v[e][i] : null)) : null;
+      const d = v[nb - 1] != null && v[nb - 2] ? v[nb - 1] / v[nb - 2] - 1 : null;
+      return h('tr', {}, h('td', { class: f.s === 1 || /^\(=\)/.test(f.c) ? 'r0' : 'r1', style: `padding-left:${f.s === 1 ? 11 : 23}px`, text: f.c }), v.map(x => h('td', { text: num(x == null ? null : x / 1000, 1) })), h('td', { text: pct(cs, 1) }), h('td', { class: cls(d), text: pct(d, 1) }));
+    });
+    cont.append(card(st, null, h('div', { class: 'tbl-wrap', style: 'max-height:none' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', { class: 'l', text: 'Line item' }), cols.map(p => h('th', { text: ptxt(p) })), h('th', { text: 'CS avg' }), h('th', { text: `Δ ${ptxt(cols[nb - 1])}` }))), h('tbody', {}, trs)))));
+  }
+  instSel.onchange = draw; seg(); draw();
+}
+
+/* ------------------------------------------------------------------ donut and 100% bars */
+function donut(div, items, colors) {
+  const tot = items.reduce((s, x) => s + x[1], 0);
+  plot(div, [{ type: 'pie', labels: items.map(x => x[0]), values: items.map(x => x[1] / 1000), hole: .58, sort: false, direction: 'clockwise', textinfo: 'percent', textposition: 'inside',
+    marker: { colors: items.map((x, i) => (colors || {})[x[0]] || PAL[i % PAL.length]), line: { color: '#1a1a19', width: 2 } }, hovertemplate: '%{label}<br>Bs %{value:,.0f} M · %{percent}<extra></extra>' }],
+    LAYOUT({ hovermode: 'closest', margin: { l: 4, r: 4, t: 8, b: 8 }, legend: { orientation: 'h', y: -0.02, x: 0, font: { size: 11 } },
+      annotations: [{ text: `<b>Bs ${num(tot / 1000, 0)} M</b>`, showarrow: false, font: { size: 15, color: '#f0efec' }, x: .5, y: .5, xref: 'paper', yref: 'paper' }] }));
+}
+function bars100(div, by, order, colors, legend = true) {
+  const insts = ST.sel.filter(e => by[e]).concat(by[SYS] ? [SYS] : []);
+  const tot = e => order.reduce((s, k) => s + (by[e][k] || 0), 0);
+  plot(div, order.map((k, i) => ({ type: 'bar', orientation: 'h', name: k, y: insts.map(e => e === SYS ? 'All multiple banks' : label(e)), x: insts.map(e => (by[e][k] || 0) / tot(e)), marker: { color: (colors || {})[k] || PAL[i % PAL.length] }, hovertemplate: '%{y}<br>' + k + ': %{x:.1%}<extra></extra>' })),
+    LAYOUT({ barmode: 'stack', hovermode: 'closest', xaxis: { tickformat: '.0%', range: [0, 1], gridcolor: '#2a2a27', tickfont: { color: '#8b8a85' } }, yaxis: { autorange: 'reversed', tickfont: { color: '#c3c2b7' } }, margin: { l: 170, r: 10, t: 6, b: 30 }, showlegend: legend, legend: { orientation: 'h', y: -0.12, x: 0, traceorder: 'normal', font: { size: 11 } } }));
+}
+// SVG map (no WebGL, no tiles): renders in every browser
+const LMAP = (extra = {}) => LAYOUT(Object.assign({ hovermode: 'closest', margin: { l: 0, r: 0, t: 0, b: 0 }, showlegend: false,
+  geo: { fitbounds: 'locations', visible: false, bgcolor: 'rgba(0,0,0,0)', projection: { type: 'mercator' } } }, extra));
+
+/* ------------------------------------------------------------------ loans */
+function pLoans(root) {
+  const [i0, i1] = rangeIdx(), ult = i1 - 1, GL = DATA.gross_loans, foc = ST.sel[0], N = DATA.ratios.npl;
+  const g = ult >= 12 && GL[foc][ult - 12] ? GL[foc][ult] / GL[foc][ult - 12] - 1 : null, gt = ult >= 12 ? GL[SYS][ult] / GL[SYS][ult - 12] - 1 : null;
+  root.append(...sec('Loan book snapshot', `<b>${label(foc)}</b> has gross loans of <b>${mm(GL[foc][ult])}</b> at ${ptxt(P[ult])}, ${chg(g)} in 12 months against ${chg(gt)} for the system. Its NPL ratio is <b>${pct(N[foc][ult])}</b> (peers: ${pct(N[SYS][ult])}).`));
+  root.append(kpis([['Gross loans', mm(GL[foc][ult]), pct(GL[foc][ult] / GL[SYS][ult], 1) + ' of the system'], ['12-month growth', chg(g), 'system: ' + chg(gt), cls(g - gt)],
+    ['NPL ratio', pct(N[foc][ult]), 'peers: ' + pct(N[SYS][ult]), cls(N[foc][ult] - N[SYS][ult], false)], ['Loan yield', pct(DATA.ratios.loan_yield[foc][ult]), 'peers: ' + pct(DATA.ratios.loan_yield[SYS][ult])]]));
+  root.append(...sec('Gross loan growth', 'Gross loans = performing + past due + in legal collection. Year-over-year growth removes seasonality.'));
+  const d1 = plotDiv(320), d2 = plotDiv(320), mode = h('div', { class: 'seg' });
+  root.append(h('div', { class: 'grid2' }, card('Gross loans (Bs M)', null, d1), card('Gross loan growth', 'Dashed line: system total', h('div', { class: 'bar' }, mode), d2)));
+  lineChart(d1, lines(GL, ST.sel, { scale: 1 / 1000, peers: false }), false);
+  let m = 12; const dg = () => { mode.textContent = ''; [['Year over year', 12], ['Month over month', 1]].forEach(([t, k]) => mode.append(h('button', { type: 'button', 'aria-pressed': String(k === m), onclick: () => { m = k; dg(); } }, t))); lineChart(d2, lines(growth(GL, m), ST.sel), true); }; dg();
+  root.append(...sec('Quality: performing, past-due and legal-collection loans', 'NPLs add up past-due and legal-collection loans.'));
+  const d3 = plotDiv(330), d4 = plotDiv(330), s = DATA.status, x = P.slice(i0, i1).map(pdate);
+  root.append(h('div', { class: 'grid2' }, card(`Loans by status · ${label(foc)}`, 'Bs M · past due and legal collection on the right axis', d3), card('NPL ratio', 'Dashed line: peer average', d4)));
+  plot(d3, [{ x, y: s.Performing[foc].slice(i0, i1).map(v => v / 1000), name: 'Performing', fill: 'tozeroy', mode: 'lines', line: { color: '#199e70', width: 1.5 } },
+    { x, y: s.PastDue[foc].slice(i0, i1).map(v => v / 1000), name: 'Past due', yaxis: 'y2', mode: 'lines', line: { color: '#fab219', width: 2.2 } },
+    { x, y: s.Collection[foc].slice(i0, i1).map(v => v / 1000), name: 'Legal collection', yaxis: 'y2', mode: 'lines', line: { color: '#d03b3b', width: 2.2 } }],
+    LAYOUT({ xaxis: { tickformat: '%b %Y', hoverformat: '%b %Y', tickfont: { color: '#8b8a85' } }, yaxis2: { overlaying: 'y', side: 'right', showgrid: false, tickfont: { color: '#8b8a85' } } }));
+  lineChart(d4, lines(N, ST.sel), true);
+  const A = DATA.sectors, T = DATA.credit_types, GR = ['Corporate', 'SME', 'Microcredit', 'Housing', 'Consumer'], CG = { Corporate: '#3987e5', SME: '#c98500', Microcredit: '#199e70', Housing: '#9085e9', Consumer: '#d95926' };
+  const colA = {}; A.order.forEach((k, i) => colA[k] = k === 'Other sectors' ? '#55544f' : PAL[i]);
+  root.append(...sec('Which sectors do they lend to?', `Loans by the borrower's economic activity at ${ptxt(A.period)} (quarterly data).`));
+  const d5 = plotDiv(420), d6 = plotDiv(110 + 36 * (ST.sel.length + 1));
+  root.append(h('div', { class: 'grid21' }, card(`Loans by sector · ${label(foc)}`, null, d5), card('Comparison across banks', 'Weight of each sector in the loan book (same colors as the donut)', d6)));
+  donut(d5, A.order.map(k => [k, (A.data[foc] || {})[k] || 0]).filter(x => x[1] > 0), colA); bars100(d6, A.data, A.order, colA, false);
+  root.append(...sec('What type of credit?', `Corporate, SME, microcredit, housing and consumer at ${ptxt(T.period)}.`));
+  const d7 = plotDiv(420), d8 = plotDiv(110 + 36 * (ST.sel.length + 1));
+  root.append(h('div', { class: 'grid21' }, card(`Loans by credit type · ${label(foc)}`, null, d7), card('Comparison across banks', 'Weight of each credit type', d8)));
+  donut(d7, GR.map(k => [k, (T.data[foc] || {})[k] || 0]).filter(x => x[1] > 0), CG); bars100(d8, T.data, GR, CG);
+  root.append(...sec('Where do NPLs come from?', 'NPL ratio of each bank in each region (department).'));
+  const d9 = plotDiv(430), d10 = plotDiv(430), md = DATA.npl_region[foc] || {}, deps = Object.keys(md);
+  root.append(h('div', { class: 'grid2' }, card(`NPL ratio by region · ${label(foc)}`, ptxt(DATA.last), d9), card('Selected banks by region', 'Vertical line: system average', d10)));
+  plot(d9, [{ type: 'choropleth', geojson: GEO_DEP, featureidkey: 'id', locations: deps, z: deps.map(d => md[d]), colorscale: [[0, '#10281c'], [0.5, '#c98500'], [1, '#d03b3b']], marker: { line: { color: '#6f6e69', width: 1 } },
+    colorbar: { tickformat: '.1%', thickness: 10, len: .7, tickfont: { color: '#c3c2b7' } }, hovertemplate: '%{location}<br>NPL %{z:.2%}<extra></extra>' }], LMAP());
+  const od = Object.keys(DATA.npl_region[SYS]).sort();
+  plot(d10, ST.sel.map(e => ({ type: 'bar', orientation: 'h', name: label(e), y: od, x: od.map(d => (DATA.npl_region[e] || {})[d]), marker: { color: colorOf(e) } })),
+    LAYOUT({ barmode: 'group', hovermode: 'closest', xaxis: { tickformat: '.1%', gridcolor: '#2a2a27', tickfont: { color: '#8b8a85' } }, yaxis: { autorange: 'reversed' }, margin: { l: 95, r: 10, t: 6, b: 30 },
+      shapes: [{ type: 'line', x0: avg(Object.values(DATA.npl_region[SYS])), x1: avg(Object.values(DATA.npl_region[SYS])), y0: 0, y1: 1, yref: 'paper', line: { color: '#f0efec', dash: 'dash', width: 1.5 } }] }));
+  root.append(...sec('Lending rates', 'The <b>implicit yield</b> from the supervisor\'s data (income on performing loans) and the <b>effective corporate lending rate</b> published by the Central Bank of Bolivia.'));
+  const d11 = plotDiv(320), d12 = plotDiv(320), CR = DATA.corporate_rate, conv = {};
+  for (const e in CR) conv[e] = P.map(p => CR[e][p] == null ? null : CR[e][p] / 100);
+  root.append(h('div', { class: 'grid2' }, card('Yield on performing loans (ASFI)', 'Income on performing loans / performing loans', d11), card('Effective corporate lending rate (BCB)', 'Monthly average, bolivianos', d12)));
+  lineChart(d11, lines(DATA.ratios.loan_yield, ST.sel), true); lineChart(d12, lines(conv, ST.sel), true);
+}
+
+/* ------------------------------------------------------------------ deposits */
+function pDeposits(root) {
+  const [, i1] = rangeIdx(), ult = i1 - 1, D = DATA.deposits, foc = ST.sel[0], CF = DATA.ratios.cost_of_funds;
+  const g = ult >= 12 ? D[foc][ult] / D[foc][ult - 12] - 1 : null, gt = ult >= 12 ? D[SYS][ult] / D[SYS][ult - 12] - 1 : null;
+  root.append(...sec('Deposits snapshot', `<b>${label(foc)}</b> holds <b>${mm(D[foc][ult])}</b> of deposits at ${ptxt(P[ult])} (${chg(g)} in 12 months; system: ${chg(gt)}). Deposits = from the public + from state-owned companies.`));
+  root.append(kpis([['Deposits', mm(D[foc][ult]), pct(D[foc][ult] / D[SYS][ult], 1) + ' of the system'], ['12-month growth', chg(g), 'system: ' + chg(gt), cls(g - gt)], ['Average cost of funds', pct(CF[foc][ult]), 'peers: ' + pct(CF[SYS][ult]), cls(CF[foc][ult] - CF[SYS][ult], false)]]));
+  const PR = DATA.products, ORD = Object.keys(PR), CP = { Demand: '#3987e5', Savings: '#199e70', 'Term deposits': '#c98500', 'State-owned companies': '#9085e9' }, by = {};
+  DATA.institutions.concat(SYS).forEach(e => { by[e] = {}; ORD.forEach(k => by[e][k] = PR[k][e] || 0); });
+  root.append(...sec('How is each bank funded?', 'More demand and savings deposits = cheaper but more volatile funding; more term deposits = more stable but more expensive.'));
+  const d1 = plotDiv(420), d2 = plotDiv(110 + 36 * (ST.sel.length + 1));
+  root.append(h('div', { class: 'grid21' }, card(`Deposits by product · ${label(foc)}`, ptxt(DATA.last), d1), card('Comparison across banks', 'Weight of each product', d2)));
+  donut(d1, ORD.map(k => [k, by[foc][k]]).filter(x => x[1] > 0), CP); bars100(d2, by, ORD, CP);
+  root.append(...sec('Growth and cost of funding', null));
+  const d3 = plotDiv(320), d4 = plotDiv(320);
+  root.append(h('div', { class: 'grid2' }, card('Year-over-year deposit growth', 'Dashed line: system total', d3), card('Average cost of funds (ASFI)', 'Interest paid / interest-bearing liabilities', d4)));
+  lineChart(d3, lines(growth(D, 12), ST.sel), true); lineChart(d4, lines(CF, ST.sel), true);
+  root.append(...sec('Deposit-rate curve by term', 'Effective deposit rates by term (Central Bank of Bolivia, average of multiple banks, bolivianos). A flattening curve means short-term money is getting more expensive: a sign of liquidity pressure.'));
+  const C = DATA.curve, lbls = ['Savings', '30 d', '60 d', '90 d', '180 d', '360 d', '720 d', '1,080 d', '+1,080 d'], ks = Object.keys(C.data).sort().reverse(), d5 = plotDiv(380);
+  root.append(card('Deposit-rate curve', `${ptxt(ks[0])} vs. 12 and 24 months earlier`, d5));
+  plot(d5, ks.map((k, i) => ({ x: lbls, y: C.data[k].map(v => v == null ? null : v / 100), name: 'Average ' + ptxt(k), mode: 'lines+markers', connectgaps: true, line: { color: ['#f0efec', '#a5a49c', '#6f6e69'][i], width: [3, 1.8, 1.6][i], dash: ['solid', 'dash', 'dot'][i] } })),
+    LAYOUT({ yaxis: { tickformat: '.1%', gridcolor: '#2a2a27', tickfont: { color: '#8b8a85' } }, xaxis: { type: 'category', tickfont: { color: '#8b8a85' } } }));
+}
+
+/* ------------------------------------------------------------------ branch map */
+function pMap(root) {
+  const PA = DATA.points, feats = GEO_MUN.features, CAP = new Set(['SUCRE', 'LA PAZ', 'EL ALTO', 'COCHABAMBA', 'ORURO', 'POTOSI', 'TARIJA', 'SANTA CRUZ DE LA SIERRA', 'TRINIDAD', 'COBIJA']);
+  const rows = feats.map(f => { const d = PA.data[f.id] || {}; return { id: f.id, dep: f.properties.departamento, mun: d.m || f.properties.municipio, a: d.a || 0, b: d.b || 0, cap: CAP.has(f.id.split('|')[1]) }; });
+  const tot = rows.reduce((s, r) => s + r.a, 0), tot0 = rows.reduce((s, r) => s + r.b, 0), served = rows.filter(r => r.a > 0).length, urb = rows.filter(r => r.cap).reduce((s, r) => s + r.a, 0);
+  root.append(...sec('Network snapshot', `At ${ptxt(PA.period)}, multiple banks have <b>${num(tot)}</b> service points (branches, agencies and other points, excluding ATMs) in <b>${served} of 339 municipalities</b>. <b>${pct(urb / tot, 0)}</b> are in the department capitals and El Alto.`));
+  root.append(kpis([['Service points', num(tot), `${tot >= tot0 ? '+' : ''}${num(tot - tot0)} vs ${ptxt(PA.previous)}`], ['Municipalities served', `${served} of 339`, pct(served / 339, 0) + ' of the country'], ['In capitals and El Alto', pct(urb / tot, 1), num(urb) + ' points'], ['Elsewhere', pct(1 - urb / tot, 1), num(tot - urb) + ' points']]));
+  root.append(...sec('Map of Bolivia', 'Each municipality colored by its service points. Gray = no presence. Drag to pan, scroll to zoom.'));
+  const map = plotDiv(600), d2 = plotDiv(340), mode = h('div', { class: 'seg' });
+  root.append(h('div', { class: 'grid21', style: 'grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)' }, card('Service points by municipality', null, h('div', { class: 'bar' }, mode), map), card('By region', 'Capital (and El Alto) vs. the rest of the region', d2)));
+  let measure = 'pts';
+  const drawMap = () => {
+    mode.textContent = ''; [['Service points', 'pts'], [`Change since ${ptxt(PA.previous)}`, 'chg']].forEach(([t, k]) => mode.append(h('button', { type: 'button', 'aria-pressed': String(k === measure), onclick: () => { measure = k; drawMap(); } }, t)));
+    const z = measure === 'pts' ? rows.map(r => Math.log10(r.a + 1)) : rows.map(r => r.a - r.b);
+    const lim = Math.max(1, ...rows.map(r => Math.abs(r.a - r.b)).sort((a, b) => a - b).slice(0, Math.floor(rows.length * .98)));
+    plot(map, [{ type: 'choropleth', geojson: GEO_MUN, featureidkey: 'id', locations: rows.map(r => r.id), z,
+      zmin: measure === 'pts' ? 0 : -lim, zmax: measure === 'pts' ? null : lim,
+      colorscale: measure === 'pts' ? [[0, '#262624'], [0.0001, '#3d2f10'], [0.3, '#8a6416'], [0.6, '#e0a21f'], [1, '#fff1b8']] : [[0, '#d03b3b'], [0.5, '#222220'], [1, '#199e70']],
+      marker: { line: { color: '#3a3a36', width: .4 } }, colorbar: measure === 'pts' ? { tickvals: [0, 1, 2, 3], ticktext: ['0', '10', '100', '1,000'], thickness: 10, len: .6, tickfont: { color: '#c3c2b7' } } : { thickness: 10, len: .6, tickfont: { color: '#c3c2b7' } },
+      customdata: rows.map(r => [r.mun, r.dep, r.a, r.b, r.a - r.b]), hovertemplate: '<b>%{customdata[0]}</b> (%{customdata[1]})<br>Service points: %{customdata[2]}<br>12-month change: %{customdata[4]:+}<extra></extra>' },
+    { type: 'choropleth', geojson: GEO_DEP, featureidkey: 'id', locations: GEO_DEP.features.map(f => f.id), z: GEO_DEP.features.map(() => 0), colorscale: [[0, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,0)']], showscale: false, marker: { line: { color: '#c3c2b7', width: 1.2 } }, hoverinfo: 'skip' }], LMAP());
+  }; drawMap();
+  const byDep = {}; rows.forEach(r => { byDep[r.dep] = byDep[r.dep] || [0, 0]; byDep[r.dep][r.cap ? 0 : 1] += r.a; });
+  const od = Object.keys(byDep).sort((a, b) => (byDep[a][0] + byDep[a][1]) - (byDep[b][0] + byDep[b][1]));
+  plot(d2, [['Capital (and El Alto)', 0, '#c98500'], ['Rest of the region', 1, '#3987e5']].map(([n, i, c]) => ({ type: 'bar', orientation: 'h', name: n, y: od, x: od.map(d => byDep[d][i]), marker: { color: c } })), LAYOUT({ barmode: 'stack', hovermode: 'closest', margin: { l: 95, r: 10, t: 6, b: 30 } }));
+  root.append(...sec('Where is the network and where is it growing?', null));
+  const d3 = plotDiv(460), d4 = plotDiv(460);
+  root.append(h('div', { class: 'grid2' }, card('Municipalities with the most service points', ptxt(PA.period), d3), card('Fastest-growing municipalities outside the capitals', `New service points since ${ptxt(PA.previous)}`, d4)));
+  const top = rows.slice().sort((a, b) => b.a - a.a).slice(0, 15).reverse(), gro = rows.filter(r => !r.cap).sort((a, b) => (b.a - b.b) - (a.a - a.b)).slice(0, 15).reverse();
+  const tc = s => s.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
+  const lab = r => `${r.mun} (${tc(r.dep)})`;
+  plot(d3, [{ type: 'bar', orientation: 'h', y: top.map(lab), x: top.map(r => r.a), marker: { color: '#c98500' }, hovertemplate: '%{y}: %{x}<extra></extra>' }], LAYOUT({ showlegend: false, hovermode: 'closest', margin: { l: 10, r: 10, t: 6, b: 30 } }));
+  plot(d4, [{ type: 'bar', orientation: 'h', y: gro.map(lab), x: gro.map(r => r.a - r.b), marker: { color: '#199e70' }, hovertemplate: '%{y}: %{x:+}<extra></extra>' }], LAYOUT({ showlegend: false, hovermode: 'closest', margin: { l: 10, r: 10, t: 6, b: 30 } }));
+  root.append(...sec('Who has the widest network?', null));
+  root.append(card('Coverage by bank', ptxt(PA.period), h('div', { class: 'tbl-wrap' }, h('table', {}, h('thead', {}, h('tr', {}, h('th', { class: 'l', text: 'Bank' }), h('th', { text: 'Service points' }), h('th', { text: 'Municipalities served' }))),
+    h('tbody', {}, PA.institutions.map(([e, v, m]) => h('tr', { class: ST.sel.includes(e) ? 'sel' : '' }, h('td', { text: label(e) }), h('td', { text: num(v) }), h('td', { text: num(m) }))))))));
+}
+
+/* ------------------------------------------------------------------ navigation */
+const TABS = [['about', 'About this project', pAbout, false], ['ana', 'Financial analysis', pAnalysis, true], ['fin', 'Financial statements', pStatements, false],
+  ['lns', 'Loans', pLoans, true], ['dep', 'Deposits', pDeposits, true], ['map', 'Branch map', pMap, true]];
+let active = 'about';
+function show(id) {
+  active = id;
+  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.id === id)));
+  const t = TABS.find(x => x[0] === id), main = document.getElementById('panels'), f = document.getElementById('filters');
+  f.hidden = !t[3]; if (t[3]) buildFilters(() => show(active));
+  main.querySelectorAll('.plot').forEach(d => { try { Plotly.purge(d); } catch (e) {} });
+  main.textContent = ''; t[2](main);
+  if (location.hash.slice(1) !== id) history.replaceState(null, '', '#' + id);
+  window.scrollTo({ top: 0 });
+}
+document.getElementById('last').textContent = ptxt(DATA.last);
+document.getElementById('asof').textContent = 'Live demo · data to ' + ptxt(DATA.last);
+const nav = document.getElementById('tabs');
+TABS.forEach(([id, text]) => nav.append(h('button', { class: 'tab', role: 'tab', 'data-id': id, type: 'button', onclick: () => show(id) }, text)));
+const fromHash = () => TABS.some(t => t[0] === location.hash.slice(1)) ? location.hash.slice(1) : 'about';
+window.addEventListener('hashchange', () => { if (fromHash() !== active) show(fromHash()); });
+show(fromHash());
+</script>
+</body>
+</html>

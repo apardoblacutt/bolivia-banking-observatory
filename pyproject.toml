@@ -1,0 +1,19 @@
+[project]
+name = "bolivia-banking-observatory"
+version = "1.0.0"
+description = "ETL, SQL and BI on Bolivia's banking supervisor data (public demo of Willay Banca)."
+requires-python = ">=3.11"
+authors = [{ name = "Adrian Pardo" }]
+license = { text = "MIT" }
+
+[tool.ruff]
+line-length = 150
+target-version = "py311"
+extend-exclude = ["notebooks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E731"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
